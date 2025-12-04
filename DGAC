@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>DGAC CostTracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Chart.js depuis CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card-bg: #ffffff;
+      --border: #e2e2e7;
+      --text-main: #111111;
+      --text-muted: #6b6b7a;
+      --accent: #c89116; /* Or DGAC */
+      --accent-soft: #f9f1de;
+      --radius-lg: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text-main);
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .top-bar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    select,
+    input[type="text"],
+    input[type="number"],
+    input[type="date"] {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 13px;
+      background: #fff;
+      min-width: 80px;
+    }
+
+    .btn {
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-primary {
+      background: var(--text-main);
+      color: #fff;
+      border-color: #000;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 900px) {
+      .stats-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.03);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 800px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-title span {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .table-wrapper {
+      max-height: 260px;
+      overflow: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #f0f0f3;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: #fafafa;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #fcfcff;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .form-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #ececf2;
+    }
+
+    .form-inline input,
+    .form-inline select {
+      font-size: 12px;
+      padding: 5px 8px;
+    }
+
+    .pill-muted {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f3f3f7;
+      color: var(--text-muted);
+    }
+
+    footer {
+      margin-top: 10px;
+      font-size: 10px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .danger-link {
+      color: #c0392b;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>DGAC CostTracker</h1>
+      <p>Suivi simple des coûts matière par établissement, période et fournisseur.</p>
+    </header>
+
+    <!-- Barre du haut : établissement + période + repas -->
+    <div class="top-bar card">
+      <div class="top-bar-group">
+        <label>Établissement</label>
+        <select id="etablissementSelect"></select>
+        <input
+          type="text"
+          id="newEtabInput"
+          placeholder="Ajouter un établissement"
+        />
+        <button class="btn" id="addEtabBtn">+ Ajouter</button>
+      </div>
+
+      <div class="top-bar-group">
+        <label>Période</label>
+        <select id="moisSelect"></select>
+        <select id="anneeSelect"></select>
+      </div>
+
+      <div class="top-bar-group">
+        <button class="btn btn-accent" id="setMealsBtn">
+          Définir les repas servis
+        </button>
+        <span id="mealsInfo" class="pill-muted"></span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="card">
+        <div class="stat-label">Achats du mois (TTC)</div>
+        <div class="stat-value" id="statAchats">0 €</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Repas servis</div>
+        <div class="stat-value" id="statRepas">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Coût matière / couvert</div>
+        <div class="stat-value" id="statCoutParRepas">0,00 €</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Périodes suivies</div>
+        <div class="stat-value" id="statPeriodes">0</div>
+      </div>
+    </div>
+
+    <!-- Graphiques -->
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-title">
+          Évolution des achats
+          <span>6 dernières périodes enregistrées</span>
+        </div>
+        <canvas id="purchasesChart" height="140"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          Répartition par fournisseur
+          <span>Période sélectionnée</span>
+        </div>
+        <canvas id="supplierChart" height="140"></canvas>
+      </div>
+    </div>
+
+    <!-- Achats -->
+    <div class="card">
+      <div class="card-title">
+        Achats de la période
+        <span id="periodLabel"></span>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Fournisseur</th>
+              <th>Catégorie</th>
+              <th style="text-align:right;">Montant TTC</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesTableBody">
+            <!-- lignes dynamiques -->
+          </tbody>
+        </table>
+      </div>
+
+      <form class="form-inline" id="purchaseForm">
+        <input type="date" id="purchaseDate" required />
+        <input
+          type="text"
+          id="purchaseSupplier"
+          placeholder="Fournisseur"
+          required
+        />
+        <select id="purchaseCategory">
+          <option value="Matière première">Matière première</option>
+          <option value="Boisson">Boisson</option>
+          <option value="Non alimentaire">Non alimentaire</option>
+        </select>
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          id="purchaseAmount"
+          placeholder="Montant TTC (€)"
+          required
+        />
+        <button class="btn btn-primary" type="submit">
+          + Ajouter un achat
+        </button>
+      </form>
+    </div>
+
+    <footer>
+      <span>
+        Données stockées localement sur cet appareil. À affiner ensuite (multi-users, export PDF, etc.).
+      </span>
+      <span class="danger-link" id="resetDataBtn">Réinitialiser toutes les données</span>
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "dgacCostTrackerV1";
+
+    // structure en localStorage :
+    // {
+    //   establishments: {
+    //     "Brasserie Madeleine": {
+    //        purchases: [ { date, supplier, amount, category, periodKey } ],
+    //        meals: { "2025-11": 2350, ... }
+    //     },
+    //     ...
+    //   },
+    //   selectedEtab: "Brasserie Madeleine"
+    // }
+
+    let state = loadState();
+    let purchasesChart = null;
+    let supplierChart = null;
+
+    const etabSelect = document.getElementById("etablissementSelect");
+    const newEtabInput = document.getElementById("newEtabInput");
+    const addEtabBtn = document.getElementById("addEtabBtn");
+    const moisSelect = document.getElementById("moisSelect");
+    const anneeSelect = document.getElementById("anneeSelect");
+    const setMealsBtn = document.getElementById("setMealsBtn");
+    const mealsInfo = document.getElementById("mealsInfo");
+    const statAchats = document.getElementById("statAchats");
+    const statRepas = document.getElementById("statRepas");
+    const statCoutParRepas = document.getElementById("statCoutParRepas");
+    const statPeriodes = document.getElementById("statPeriodes");
+    const periodLabel = document.getElementById("periodLabel");
+    const purchasesTableBody = document.getElementById("purchasesTableBody");
+    const purchaseForm = document.getElementById("purchaseForm");
+    const purchaseDate = document.getElementById("purchaseDate");
+    const purchaseSupplier = document.getElementById("purchaseSupplier");
+    const purchaseCategory = document.getElementById("purchaseCategory");
+    const purchaseAmount = document.getElementById("purchaseAmount");
+    const resetDataBtn = document.getElementById("resetDataBtn");
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          return {
+            establishments: {
+              "Mon établissement": {
+                purchases: [],
+                meals: {}
+              }
+            },
+            selectedEtab: "Mon établissement"
+          };
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed.establishments || Object.keys(parsed.establishments).length === 0) {
+          parsed.establishments = {
+            "Mon établissement": {
+              purchases: [],
+              meals: {}
+            }
+          };
+          parsed.selectedEtab = "Mon établissement";
+        }
+        return parsed;
+      } catch (e) {
+        return {
+          establishments: {
+            "Mon établissement": {
+              purchases: [],
+              meals: {}
+            }
+          },
+          selectedEtab: "Mon établissement"
+        };
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function initSelectors() {
+      // mois
+      const monthNames = [
+        "Janvier","Février","Mars","Avril","Mai","Juin",
+        "Juillet","Août","Septembre","Octobre","Novembre","Décembre"
+      ];
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentYear = now.getFullYear();
+
+      moisSelect.innerHTML = "";
+      monthNames.forEach((name, index) => {
+        const opt = document.createElement("option");
+        opt.value = index + 1;
+        opt.textContent = name;
+        moisSelect.appendChild(opt);
+      });
+      moisSelect.value = String(currentMonth);
+
+      anneeSelect.innerHTML = "";
+      for (let y = currentYear - 2; y <= currentYear + 1; y++) {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = y;
+        anneeSelect.appendChild(opt);
+      }
+      anneeSelect.value = String(currentYear);
+    }
+
+    function ensureEtab(name) {
+      if (!state.establishments[name]) {
+        state.establishments[name] = { purchases: [], meals: {} };
+      }
+    }
+
+    function renderEtabSelect() {
+      etabSelect.innerHTML = "";
+      Object.keys(state.establishments).forEach((name) => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        etabSelect.appendChild(opt);
+      });
+      if (!state.selectedEtab || !state.establishments[state.selectedEtab]) {
+        state.selectedEtab = Object.keys(state.establishments)[0];
+      }
+      etabSelect.value = state.selectedEtab;
+    }
+
+    function getCurrentPeriodKey() {
+      const m = moisSelect.value.padStart(2, "0");
+      const y = anneeSelect.value;
+      return `${y}-${m}`;
+    }
+
+    function formatCurrency(value) {
+      return value.toLocaleString("fr-FR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    function renderDashboard() {
+      const etabName = state.selectedEtab;
+      ensureEtab(etabName);
+      const etab = state.establishments[etabName];
+      const periodKey = getCurrentPeriodKey();
+
+      // Stats
+      const purchasesThisPeriod = etab.purchases.filter(p => p.periodKey === periodKey);
+      const totalPurchases = purchasesThisPeriod.reduce((sum, p) => sum + p.amount, 0);
+      const meals = etab.meals[periodKey] || 0;
+      const costPerMeal = meals > 0 ? totalPurchases / meals : 0;
+
+      // Nombre de périodes actives
+      const uniquePeriods = new Set(etab.purchases.map(p => p.periodKey));
+      const periodsCount = uniquePeriods.size;
+
+      statAchats.textContent = formatCurrency(totalPurchases);
+      statRepas.textContent = meals.toLocaleString("fr-FR");
+      statCoutParRepas.textContent = formatCurrency(costPerMeal);
+      statPeriodes.textContent = periodsCount;
+
+      // Infos texte period
+      const [year, month] = periodKey.split("-");
+      const monthIndex = parseInt(month, 10) - 1;
+      const monthNames = [
+        "Janvier","Février","Mars","Avril","Mai","Juin",
+        "Juillet","Août","Septembre","Octobre","Novembre","Décembre"
+      ];
+      periodLabel.textContent = `${monthNames[monthIndex]} ${year}`;
+      mealsInfo.textContent = meals
+        ? `${meals.toLocaleString("fr-FR")} repas déclarés pour cette période`
+        : "Aucun repas renseigné pour cette période";
+
+      // Tableau achats
+      purchasesTableBody.innerHTML = "";
+      if (purchasesThisPeriod.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.textContent = "Aucun achat enregistré pour cette période.";
+        td.style.fontStyle = "italic";
+        td.style.color = "#999";
+        tr.appendChild(td);
+        purchasesTableBody.appendChild(tr);
+      } else {
+        purchasesThisPeriod
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .forEach((p) => {
+            const tr = document.createElement("tr");
+            const tdDate = document.createElement("td");
+            tdDate.textContent = p.date;
+            const tdSupplier = document.createElement("td");
+            tdSupplier.textContent = p.supplier;
+            const tdCategory = document.createElement("td");
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = p.category;
+            tdCategory.appendChild(badge);
+            const tdAmount = document.createElement("td");
+            tdAmount.style.textAlign = "right";
+            tdAmount.textContent = formatCurrency(p.amount);
+            tr.appendChild(tdDate);
+            tr.appendChild(tdSupplier);
+            tr.appendChild(tdCategory);
+            tr.appendChild(tdAmount);
+            purchasesTableBody.appendChild(tr);
+          });
+      }
+
+      // Graphique évolution des achats (jusqu'à 6 dernières périodes)
+      const allPeriods = [...uniquePeriods].sort();
+      const lastPeriods = allPeriods.slice(-6);
+      const labels = lastPeriods;
+      const values = lastPeriods.map(pk => {
+        return etab.purchases
+          .filter(p => p.periodKey === pk)
+          .reduce((sum, p) => sum + p.amount, 0);
+      });
+
+      const ctx1 = document.getElementById("purchasesChart").getContext("2d");
+      if (purchasesChart) {
+        purchasesChart.data.labels = labels;
+        purchasesChart.data.datasets[0].data = values;
+        purchasesChart.update();
+      } else {
+        purchasesChart = new Chart(ctx1, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              label: "Achats TTC",
+              data: values,
+              tension: 0.3
+            }]
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                ticks: {
+                  callback: function(value) {
+                    return value.toLocaleString("fr-FR") + " €";
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // Graphique répartition par fournisseur (période sélectionnée)
+      const supplierMap = {};
+      purchasesThisPeriod.forEach(p => {
+        const key = p.supplier || "Autre";
+        supplierMap[key] = (supplierMap[key] || 0) + p.amount;
+      });
+      const supplierLabels = Object.keys(supplierMap);
+      const supplierValues = Object.values(supplierMap);
+
+      const ctx2 = document.getElementById("supplierChart").getContext("2d");
+      if (supplierChart) {
+        supplierChart.data.labels = supplierLabels;
+        supplierChart.data.datasets[0].data = supplierValues;
+        supplierChart.update();
+      } else {
+        supplierChart = new Chart(ctx2, {
+          type: "doughnut",
+          data: {
+            labels: supplierLabels,
+            datasets: [{
+              data: supplierValues
+            }]
+          },
+          options: {
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: { boxWidth: 10 }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // Listeners
+
+    addEtabBtn.addEventListener("click", () => {
+      const name = newEtabInput.value.trim();
+      if (!name) return;
+      ensureEtab(name);
+      state.selectedEtab = name;
+      newEtabInput.value = "";
+      saveState();
+      renderEtabSelect();
+      renderDashboard();
+    });
+
+    etabSelect.addEventListener("change", () => {
+      state.selectedEtab = etabSelect.value;
+      saveState();
+      renderDashboard();
+    });
+
+    moisSelect.addEventListener("change", () => {
+      renderDashboard();
+    });
+
+    anneeSelect.addEventListener("change", () => {
+      renderDashboard();
+    });
+
+    setMealsBtn.addEventListener("click", () => {
+      const periodKey = getCurrentPeriodKey();
+      const current = state.establishments[state.selectedEtab].meals[periodKey] || 0;
+      const input = prompt(
+        "Nombre de repas servis pour cette période :",
+        current ? String(current) : ""
+      );
+      if (input === null) return;
+      const value = parseInt(input, 10);
+      if (!isNaN(value) && value >= 0) {
+        state.establishments[state.selectedEtab].meals[periodKey] = value;
+        saveState();
+        renderDashboard();
+      }
+    });
+
+    purchaseForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const date = purchaseDate.value;
+      const supplier = purchaseSupplier.value.trim();
+      const category = purchaseCategory.value;
+      const amount = parseFloat(purchaseAmount.value);
+      if (!date || !supplier || isNaN(amount) || amount < 0) return;
+      const periodKey = getCurrentPeriodKey();
+      const etabName = state.selectedEtab;
+      ensureEtab(etabName);
+      state.establishments[etabName].purchases.push({
+        date,
+        supplier,
+        category,
+        amount,
+        periodKey
+      });
+      purchaseForm.reset();
+      saveState();
+      renderDashboard();
+    });
+
+    resetDataBtn.addEventListener("click", () => {
+      if (confirm("Réinitialiser toutes les données CostTracker sur cet appareil ?")) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = loadState();
+        renderEtabSelect();
+        renderDashboard();
+      }
+    });
+
+    // Initialisation
+    initSelectors();
+    renderEtabSelect();
+    renderDashboard();
+  </script>
+</body>
+</html>
